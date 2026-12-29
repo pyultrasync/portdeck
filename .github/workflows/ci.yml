@@ -1,0 +1,30 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  test:
+    # The check named "test" stays the 3.12 run, so a required check of that name still reports.
+    name: ${{ matrix.check }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - check: test
+            python: "3.12"
+          - check: test-3.14
+            python: "3.14"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.11.1"
+      - run: uv sync --frozen
+      - run: uv run ruff check . --no-cache
+      - run: uv run pytest -q

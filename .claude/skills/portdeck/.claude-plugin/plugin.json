@@ -1,0 +1,14 @@
+{
+  "name": "portdeck",
+  "displayName": "portdeck",
+  "description": "Set up portdeck, a local dashboard for browsing and calling your backend APIs from one page on your own machine. Claude finds your local and dev services, shows the services file entries and every command, and waits for your yes. Never for production services.",
+  "author": { "name": "pyultrasync", "url": "https://github.com/pyultrasync" },
+  "homepage": "https://github.com/pyultrasync/portdeck",
+  "repository": "https://github.com/pyultrasync/portdeck",
+  "documentationUrl": "https://github.com/pyultrasync/portdeck#readme",
+  "supportUrl": "https://github.com/pyultrasync/portdeck/issues",
+  "privacyPolicyUrl": "https://github.com/pyultrasync/portdeck/blob/main/.claude/skills/portdeck/README.md#privacy",
+  "license": "Apache-2.0",
+  "icon": "./logo.png",
+  "keywords": ["openapi", "kubernetes", "port-forward", "api", "dashboard"]
+}
