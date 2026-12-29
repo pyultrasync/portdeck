@@ -1,0 +1,56 @@
+[project]
+name = "portdeck"
+dynamic = ["version"]
+description = "A local dashboard for backend APIs on this machine, on a remote host or in a Kubernetes cluster: register services, discover their OpenAPI endpoints, compose requests in a form and send them."
+readme = "README.md"
+requires-python = ">=3.11,<3.15"
+license = "Apache-2.0"
+license-files = ["LICENSE", "src/portdeck/viewer/LICENSE"]
+authors = [{ name = "pyultrasync" }]
+# The server-side pieces of the design (docs/DESIGN.md) are declared here from the seed, so
+# the first items do not each change the lockfile.
+dependencies = [
+    "httpx>=0.27",
+    "pyyaml>=6.0.5",
+    "starlette>=0.37",
+    "uvicorn>=0.30",
+]
+
+[project.scripts]
+portdeck = "portdeck.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/pyultrasync/portdeck"
+Issues = "https://github.com/pyultrasync/portdeck/issues"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.6", "python-dotenv>=1.0", "hatchling>=1.27"]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/portdeck/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/portdeck"]
+
+# The tests stay out of the source package. The leading slash anchors the pattern to the
+# repository root.
+[tool.hatch.build.targets.sdist]
+exclude = ["/tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# A fresh clone must collect its tests before the package is installed.
+pythonpath = ["src"]
+# Per-test time limit in seconds (tests/conftest.py): a test still running after it fails with
+# every thread's stack. Longest bounded wait in the suite today: 5 s for one wait (acquire or
+# join with timeout 5, a 500 x 0.01 s poll in tests/test_cli.py, STOP_GRACE = 5); at most four
+# in one test, 20 s (tests/test_forward_one.py). 60 s is strictly above both.
+portdeck_test_timeout = "60"
