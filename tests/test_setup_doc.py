@@ -17,15 +17,16 @@ from test_declarations import (
     BRANCH,
     DECLARED_HOME,
     HOME_PAGE,
-    ISSUES,
     PICTURE_ADDRESS,
+    SKILL,
     SKILL_ADDRESS,
+    UV_DOCS,
 )
 
 from portdeck import cli
 from portdeck.call_history import CALL_HISTORY_MAX
 from portdeck.forward import MAX_ATTEMPTS, REASON_PORT_TAKEN
-from portdeck.page import ADDRESS_ANSWERING, CONTEXTS_ID, FREE_SEND
+from portdeck.page import CONTEXTS_ID
 from portdeck.proxy import (
     ACCESS_LABEL,
     ACCESS_READ_ONLY,
@@ -51,6 +52,7 @@ from portdeck.proxy import (
     LISTENING_PATH,
     ONE_PRESS_PATH,
     PRESS_ADD_LABEL,
+    PROBE_PATHS,
     REMOVE_APPLY_PATH,
     REMOVE_CANCEL_LABEL,
     REMOVE_CONFIRM_LABEL,
@@ -61,6 +63,8 @@ from portdeck.proxy import (
     SOURCE_LABELS,
     TAB_DISCOVERY_LABEL,
     TOKEN_HEADER,
+    VIEWER_FILE,
+    VIEWER_ROUTE,
     WRITE_CONFIRM_LABEL,
 )
 from portdeck.registry import FIELDS, OPENAPI_FILE, load_registry
@@ -68,6 +72,7 @@ from portdeck.settings import DEFAULT_PORT, DEFAULT_REGISTRY, Settings, load_set
 
 ROOT = Path(__file__).resolve().parents[1]
 SETUP = (ROOT / "docs" / "SETUP.md").read_text()
+DESIGN = (ROOT / "docs" / "DESIGN.md").read_text()
 README = (ROOT / "README.md").read_text()
 SETUP_ADDRESS = f"{DECLARED_HOME}/blob/{BRANCH}/docs/SETUP.md"
 INSTALLED = "Installed path"
@@ -364,10 +369,9 @@ def test_the_contributor_path_starts_with_a_clone_not_called_private():
     assert "private `portdeck`" not in SETUP
 
 
-def test_the_readme_names_up_as_the_one_command():
-    """Fails if README.md or SETUP.md stops leading with `up` as the one command."""
-    text = " ".join(README.split())
-    assert "`portdeck up` is the one command" in text
+def test_setup_names_up_as_the_one_command():
+    """Fails if SETUP.md stops leading with `up` as the one command."""
+    assert "`uv run portdeck up`, the one command that serves the dashboard" in SETUP
     commands = _section(SETUP, "Commands")
     up = commands.index("`portdeck up`")
     assert up < commands.index("`portdeck serve`")
@@ -426,7 +430,7 @@ BOTH = "With nothing set it is on under `portdeck up` and on under `portdeck ser
 NO_SWITCH = "No setting turns it off"
 NEVER_SERVES = "`portdeck serve` never serves"
 REFUSING = ("discovery", "probe", "add listed services")
-SAFETY = "Safety model and its limits"
+SAFETY = "Safety"
 
 
 @pytest.fixture
@@ -553,17 +557,16 @@ def _state_failures(text: str, built: _Built) -> list[str]:
     return failures
 
 
-def test_both_documents_state_what_each_command_serves_with_nothing_set(built):
-    """Fails if SETUP.md or README.md's safety section differs from what is really served."""
+def test_setup_states_what_each_command_serves_with_nothing_set(built):
+    """Fails if SETUP.md differs from what is really served."""
     assert list(EVIDENCE) == list(CONTROLS)
     assert set(SWITCHES) <= _settings_read()
     assert _state_failures(SETUP, built) == []
-    assert _summary_failures(README, SAFETY, built) == []
     assert "is on under `portdeck up` and off under `portdeck serve`" in _dashboard()
 
 
-def test_a_contradicting_statement_in_either_document_is_seen(built):
-    """Fails if a wrong state, turn-off or summary in either document goes unseen."""
+def test_a_contradicting_statement_in_setup_is_seen(built):
+    """Fails if a wrong state, turn-off or summary in SETUP.md goes unseen."""
     for name, entry in _controls(SETUP).items():
         serve = "on" if name in built.serve else "off"
         flipped = "off" if name in built.serve else "on"
@@ -576,12 +579,10 @@ def test_a_contradicting_statement_in_either_document_is_seen(built):
             mutated = SETUP.replace(entry, entry.replace(old, new), 1)
             assert _state_failures(mutated, built) == [name]
     for old in ("serves every page control", "serves only the load again, "):
-        assert old in SETUP and old in README
+        assert old in SETUP
         assert _state_failures(SETUP.replace(old, "serves "), built) != []
-        assert _summary_failures(README.replace(old, "serves "), SAFETY, built) == [SAFETY]
     line = "\n- every page control stays off until its settings turn it on;"
     assert _state_failures(SETUP + line, built) == ["stale: settings turn it on"]
-    assert _summary_failures(README + line, SAFETY, built) == ["stale: settings turn it on"]
 
 
 def test_the_listing_and_probe_refuse_every_context_with_nothing_set(run_command, kubectl):
@@ -642,30 +643,6 @@ def test_the_deferred_start_entry_needs_the_page_forward_switch():
     assert load_settings({}).up_defer_forward is True
 
 
-README_HEADINGS = (
-    "## Set it up with your AI coding agent",
-    "## What portdeck is and is not",
-    "## How it compares",
-    "## When you do not need it",
-    "## Where your data goes",
-    "## Requirements and install",
-    "## Quick start",
-    "### 1. Make the demo folder",
-    "### 2. Start the stand-in API",
-    "### 3. Start portdeck",
-    "### 4. Open the page and send a request",
-    "## How it works",
-    "## Use your own services",
-    "## Safety model and its limits",
-    "## Versions",
-    "## Links",
-    "## Report a problem",
-    "## Licence",
-)
-REFERENCES = {
-    "Use your own services": (INSTALLED, "The services file"),
-    "Links": ("Commands", "Dashboard", "Page controls", "Settings", "Troubleshooting"),
-}
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
 # The one outside host README.md may name: it serves the licence and Python badges.
 BADGE_HOST = "img.shields.io"
@@ -687,25 +664,15 @@ def _commands() -> list[str]:
 
 def _nonlocal_hosts(text: str) -> list[str]:
     """Every URL host, then every IPv4 address, in the text that is neither a local host nor
-    the badge host. An address under the declared home page, and the skill's address, are left
-    out."""
+    the badge host. An address under the declared home page, the skill's address and the uv
+    documentation are left out."""
     urls = [
         u
         for u in URL_PATTERN.findall(text)
-        if not u.startswith(f"{DECLARED_HOME}/") and u != SKILL_ADDRESS
+        if not u.startswith(f"{DECLARED_HOME}/") and u not in (SKILL_ADDRESS, UV_DOCS)
     ]
     hosts = [urlsplit(u).hostname for u in urls] + IPV4_PATTERN.findall(text)
     return [h for h in hosts if h not in (*LOCAL_HOSTS, BADGE_HOST)]
-
-
-def test_the_readme_has_no_seed_status():
-    """Fails if README.md still calls portdeck a seed."""
-    assert "seed" not in README.lower()
-
-
-def test_the_readme_has_every_required_section_in_order():
-    """Fails if a README.md heading of any level is added, removed, renamed or moved."""
-    assert [line for line in README.splitlines() if line.startswith("#")] == list(README_HEADINGS)
 
 
 def test_setup_names_every_command_the_parser_accepts():
@@ -722,44 +689,10 @@ def test_setup_names_every_command_the_parser_accepts():
     assert [line for line in section.splitlines() if line.startswith("  ")] == []
 
 
-def test_the_readme_points_each_reference_at_its_setup_section():
-    """Fails if a README.md section lists entries again or one of its SETUP.md links breaks."""
-    for heading, targets in REFERENCES.items():
-        section = _section(README, heading)
-        links = re.findall(rf"\]\({re.escape(SETUP_ADDRESS)}#([^)]+)\)", section)
-        assert links == [target.lower().replace(" ", "-") for target in targets]
-        assert [t for t in targets if SETUP.count(f"\n## {t}\n") != 1] == []
-        lines = section.splitlines()
-        assert [x for x in lines if x.startswith("- ") and not x.startswith("- [")] == []
-
-
-def test_the_readme_leaves_defaults_to_setup():
-    """Fails if README.md states a default value."""
-    assert str(DEFAULT_PORT) not in README
-    assert str(DEFAULT_REGISTRY) not in README
-
-
-def test_the_readme_services_example_loads_with_setup_names(tmp_path):
-    """Fails if README.md's services example does not load or uses names not in SETUP.md."""
-    assert README.count("```toml\n") == 2
-    (example,) = _blocks(_section(README, "Use your own services"), "toml")
-    path = tmp_path / "services.toml"
-    path.write_text(example)
-    services = load_registry(path)
-    assert [s.address is None for s in services] == [True, False]
-    setup_examples = _section(SETUP, "The services file")
-    for service in services:
-        if service.address is not None:
-            continue
-        for value in (service.name, service.context, service.namespace, service.target):
-            assert f'"{value}"' in setup_examples
-
-
 def test_every_readme_host_is_local():
     """Fails if README.md names an outside address that is neither on the badge host nor under
-    the declared home page."""
+    the declared home page, other than the uv documentation."""
     assert _nonlocal_hosts(README) == []
-    assert "`127.0.0.1`" in README
 
 
 def test_the_host_check_reports_a_remote_host():
@@ -776,6 +709,7 @@ def test_the_host_check_admits_only_addresses_under_the_declared_home_page():
     assert _nonlocal_hosts(shown) == []
     for other in (
         "https://example.com/docs/readme-demo.png",
+        f"{UV_DOCS}guides/",
         HOME_PAGE,
         SETUP_ADDRESS.replace(HOME_PAGE, f"{HOME_PAGE}-old"),
         SETUP_ADDRESS.replace("/pyultrasync/", "/someone-else/"),
@@ -792,8 +726,10 @@ def test_the_host_check_admits_the_one_badge_host_and_no_look_alike():
 
 
 SAFETY_LIMITS = (
-    "each forward's local port can be reached by any program on this machine without the token",
-    "`readOnly` is enforced only on the proxy route",
+    "`readOnly` and the deny list are rules in portdeck, not in the cluster",
+    "Any program on this machine can call through portdeck while it runs",
+    "reach a running forward's `localPort` directly, with no token and none of portdeck's checks",
+    "The address check sends none of your headers and follows no redirect",
 )
 
 
@@ -807,17 +743,15 @@ def _python_range() -> str:
 
 
 def test_both_documents_state_the_one_declared_python_range():
-    """Fails if README.md or SETUP.md states a Python range other than pyproject.toml's, or two."""
+    """Fails if README.md states no Python range or one other than pyproject.toml's, or SETUP.md's
+    Requirements does not state it in full, once."""
     stated_in_full = _python_range()
     in_words = stated_in_full.split(" (", 1)[0]
-    for text, heading, stated in (
-        (README, "Requirements and install", in_words),
-        (SETUP, "Requirements", stated_in_full),
-    ):
-        requirements = _section(text, heading)
-        assert stated in requirements
-        assert "or newer" not in requirements
-        assert text.count("Python 3.") == 1
+    assert set(re.findall(r"Python 3\.\d+ to 3\.\d+", " ".join(README.split()))) == {in_words}
+    requirements = _section(SETUP, "Requirements")
+    assert stated_in_full in requirements
+    assert "or newer" not in requirements
+    assert SETUP.count("Python 3.") == 1
 
 
 def test_the_python_badge_states_the_declared_range():
@@ -831,42 +765,45 @@ def test_the_python_badge_states_the_declared_range():
 
 def test_the_readme_states_the_forward_retry_limit_the_code_uses():
     """Fails if README.md states a forward attempt limit other than the code's."""
-    flat = " ".join(_section(README, "Use your own services").split())
+    flat = " ".join(README.split())
     assert re.findall(r"at most (\d+) attempts in a row", flat) == [str(MAX_ATTEMPTS)]
 
 
-def test_the_readme_says_what_a_version_promises_before_1_0():
-    """Fails if README.md's Versions section says anything but the one promise."""
-    assert _section(README, "Versions").strip() == (
-        "Before 1.0, a minor version may change behaviour; the changelog says what."
-    )
-
-
-def test_the_readme_says_where_to_report_a_problem():
-    """Fails if README.md's report section loses the issues address or a link to a guide."""
-    closing = _section(README, "Report a problem")
-    assert f"<{ISSUES}>" in closing
-    for name in ("SECURITY.md", "CONTRIBUTING.md", "CHANGELOG.md"):
-        assert f"]({DECLARED_HOME}/blob/{BRANCH}/{name})" in closing
-        assert (ROOT / name).is_file()
-
-
-def test_the_readme_states_the_forward_port_and_read_only_limits():
-    """Fails if README.md stops saying forward ports skip the token and readOnly is proxy-only."""
-    limits = " ".join(_section(README, "Safety model and its limits").split())
+def test_setup_has_one_safety_section_stating_each_limit():
+    """Fails if SETUP.md has no Safety section, has two, or drops one of its limits."""
+    assert SETUP.count(f"\n## {SAFETY}\n") == 1
+    limits = " ".join(_section(SETUP, SAFETY).split())
     assert [limit for limit in SAFETY_LIMITS if limit not in limits] == []
 
 
-VIEWER_ORIGIN = (
-    "page loads its API viewer from portdeck's own origin, pinned to an exact version, and names"
-    " no outside host to load anything from"
-)
+def test_the_safety_section_names_the_document_paths_the_code_tries():
+    """Fails if SETUP.md's Safety section lists other document paths than the code tries."""
+    assert re.findall(r"`(/[^`]+)`", _section(SETUP, SAFETY)) == list(PROBE_PATHS)
 
 
-def test_the_readme_limits_say_the_viewer_loads_from_portdeck():
-    """Fails if README.md's limits stop saying the page loads its viewer from portdeck itself."""
-    limits = " ".join(_section(README, "Safety model and its limits").split())
-    assert f"- the {VIEWER_ORIGIN};" in limits
+def test_the_safety_section_names_the_outside_link_the_viewer_carries():
+    """Fails if SETUP.md's Safety section or the packaged viewer drops the outside link."""
+    limits = " ".join(_section(SETUP, SAFETY).split())
+    assert "`Open API Client` link opens an outside site, `client.scalar.com`," in limits
+    assert "passes on the page address" in limits
+    viewer = VIEWER_FILE.read_text(encoding="utf-8")
+    assert "Open API Client" in viewer
+    assert "https://client.scalar.com" in viewer
+
+
+def test_setup_says_how_to_copy_the_skill_into_a_project():
+    """Fails if SETUP.md stops saying where to copy the agent skill from and to."""
+    assert f"copy [`{SKILL}`](../{SKILL}) from this repository to the same path" in SETUP
+
+
+def test_the_design_says_the_viewer_loads_from_portdeck():
+    """Fails if DESIGN.md stops saying the page loads its viewer from portdeck's own route."""
+    design = " ".join(DESIGN.split())
+    assert f"The viewer route, `GET {VIEWER_ROUTE}`, serves the packaged copy of the pinned" in design
+    assert (
+        "The page loads its viewer from this route in every mode and names no outside host to load"
+        " anything from."
+    ) in design
 
 
 STOP_PHRASES = (
@@ -877,12 +814,6 @@ STOP_PHRASES = (
 )
 
 
-def test_the_readme_opening_says_the_viewer_loads_from_portdeck():
-    """Fails if README.md's opening drops the own-origin sentence or README.md names a CDN."""
-    opening = " ".join(_section(README, "What portdeck is and is not").split())
-    assert f"The {VIEWER_ORIGIN}." in opening
-    assert "exception" not in opening
-    assert "CDN" not in README
 
 
 def test_setup_troubleshooting_points_at_leftover_forwards():
@@ -976,48 +907,29 @@ def test_the_documents_state_deferred_start_on_when_blank():
     assert "a plain `up` starts no forward at launch" in _section(SETUP, "Commands")
 
 
-DENY_LIMIT = "the deny-list guards only what portdeck starts, not what you start"
-DENY_URL = "it is never consulted for any URL service"
+DENY_LIMIT = "The deny list guards what portdeck starts, not what you start"
+DENY_URL = "it never covers a URL service"
 OUTBOUND_GUARDS = (
-    "the fetch of a registered service's API document follows a redirect only to the same scheme, "
-    "host and port, at most 3 times, and a proxied call's redirect is handed back unfollowed; "
-    "- a call to a service always verifies certificates, and no "
-    "portdeck token, cookie or kubeconfig credential is sent to any service"
+    (
+        "The relay follows no redirect, the spec fetch follows one only to the same scheme, "
+        "host and port"
+    ),
+    "certificates are always verified.",
+    "never the portdeck token, the portdeck request header or `Cookie`.",
 )
 
 
-def test_the_readme_names_both_service_kinds():
-    """Fails if README.md's opening stops naming Kubernetes services and URL services."""
-    opening = " ".join(_section(README, "What portdeck is and is not").split())
-    assert "Kubernetes services" in opening
-    assert "URL services" in opening
-    assert "on this machine or on a remote host" in opening
+def test_setup_states_the_deny_list_limit():
+    """Fails if SETUP.md stops saying the deny list guards only what portdeck starts."""
+    kinds = " ".join(_section(SETUP, "Two kinds of service").split())
+    assert DENY_LIMIT in kinds
+    assert DENY_URL in kinds
 
 
-def test_the_readme_drops_the_kubernetes_only_and_forwarded_only_claims():
-    """Fails if README.md again says portdeck is Kubernetes only or sends only to a forward."""
-    flat = " ".join(README.split())
-    for phrase in ("Kubernetes backend APIs", "except to the forwarded service"):
-        assert phrase not in flat
-
-
-def test_the_readme_says_kubectl_is_needed_only_for_kubernetes_services():
-    """Fails if README.md's Requirements stops limiting kubectl to Kubernetes services."""
-    requirements = " ".join(_section(README, "Requirements and install").split())
-    assert "needed only for Kubernetes services" in requirements
-    assert "portdeck runs no `kubectl` for a URL service" in requirements
-
-
-def test_the_readme_states_the_deny_list_limit():
-    """Fails if README.md stops saying the deny-list guards only what portdeck starts."""
-    limits = " ".join(_section(README, "Safety model and its limits").split())
-    assert f"{DENY_LIMIT}: {DENY_URL}" in limits
-
-
-def test_the_readme_states_redirects_certificates_and_credentials():
-    """Fails if README.md drops the redirect, certificate and credential guard, or the code does."""
-    limits = " ".join(_section(README, "Safety model and its limits").split())
-    assert OUTBOUND_GUARDS in limits
+def test_the_design_states_redirects_certificates_and_credentials():
+    """Fails if DESIGN.md drops the redirect, certificate and credential guard, or the code does."""
+    design = " ".join(DESIGN.split())
+    assert [guard for guard in OUTBOUND_GUARDS if guard not in design] == []
     assert {"cookie", TOKEN_HEADER} <= REQUEST_DROP
 
 
@@ -1121,23 +1033,6 @@ def test_setup_says_the_command_line_and_the_page_form_rename():
     assert "such as a rename" not in _dashboard()
 
 
-INSTALL_LINE = "uv tool install portdeck"
-STAND_IN = "uvx python -m http.server 9100 --bind 127.0.0.1"
-DEMO_UP = "PORTDECK_REGISTRY=services.toml portdeck up"
-DEMO_STEPS = (
-    f"```sh\n{INSTALL_LINE}\n```",
-    "```sh\nmkdir portdeck-demo\ncd portdeck-demo\n```",
-    "`openapi.json` describes",
-    "`hello.json` is the answer",
-    "`services.toml` tells portdeck",
-    f"```sh\n{STAND_IN}\n```",
-    f"```sh\n{DEMO_UP}\n```",
-    "Open the address `portdeck up` prints",
-    f"press `{FREE_LABEL}`, type `/hello.json` as the `path` and press `{FREE_SEND}`",
-)
-CONTRIBUTOR_TEXTS = ("uv sync", "uv run", "git clone", "pytest", "ruff", ".env.example")
-
-
 def _blocks(text: str, language: str) -> list[str]:
     """The body of each fenced block of one language, in order."""
     return re.findall(rf"^```{language}\n(.*?)^```$", text, re.MULTILINE | re.DOTALL)
@@ -1146,69 +1041,68 @@ def _blocks(text: str, language: str) -> list[str]:
 def _shown_commands(text: str) -> list[list[str]]:
     """The arguments of each portdeck command in a document's shell blocks and code spans."""
     lines = [line for block in _blocks(text, "sh") for line in block.splitlines()]
-    in_blocks = [re.fullmatch(r"(?:[A-Z_]+=\S+ )*portdeck (.+)", line) for line in lines]
+    in_blocks = [re.fullmatch(r"(?:[A-Z_]+=\S+ )*(?:uvx )?portdeck (.+)", line) for line in lines]
     return [shlex.split(m[1]) for m in in_blocks if m] + _path_commands(text, "portdeck")
-
-
-def test_the_readme_opens_with_what_portdeck_is_who_it_suits_and_the_picture():
-    """Fails if anything but two plain sentences on what portdeck is, one paragraph on who it suits
-    and the picture, in that order, stands between README.md's header and its first section."""
-    header, opening, suits, picture, rest = README.split("\n\n", 4)
-    assert header.startswith('<div align="center">\n')
-    assert opening.startswith("portdeck is ")
-    assert len(re.findall(r"\.(?:\s|$)", opening)) == 2
-    assert "`" not in opening
-    assert suits.startswith("It suits ")
-    assert picture.startswith("![")
-    assert rest.startswith(f"{README_HEADINGS[0]}\n")
-
-
-def test_the_readme_demo_steps_come_in_order():
-    """Fails if a demo step, from the install line to sending a request, is lost or moved."""
-    assert [step for step in DEMO_STEPS if README.count(step) != 1] == []
-    places = [README.index(step) for step in DEMO_STEPS]
-    assert places == sorted(places)
 
 
 def test_the_parser_accepts_every_command_the_readme_shows():
     """Fails if README.md or SETUP.md's command list shows a command the parser refuses."""
     shown = _shown_commands(README)
-    assert shown[0] == ["up"]
+    assert shown
     listed = _shown_commands(_section(SETUP, "Commands"))
     assert {args[0] for args in listed} == set(_commands())
     for args in shown + listed:
         assert cli._build_parser().parse_args(args).command == args[0]
 
 
-def test_the_readme_demo_files_fit_together(tmp_path):
-    """Fails if the demo's services file does not load or its files and stand-in disagree."""
-    demo = _section(README, "Quick start")
-    (services_file,) = _blocks(demo, "toml")
-    document, answer = (json.loads(block) for block in _blocks(demo, "json"))
+def _example() -> tuple[dict[str, str], list[str]]:
+    """README.md's example: {file name: text} of the files its shell block writes, and the words
+    of the command that starts the stand-in API."""
+    (block,) = [b for b in _blocks(README, "sh") if "> services.toml" in b]
+    written = re.compile(r"^cat > (\S+) <<'END'\n(.*?)^END$", re.MULTILINE | re.DOTALL)
+    files = dict(written.findall(block))
+    for line in block.splitlines():
+        if line.startswith("echo "):
+            _, text, _, name = shlex.split(line)
+            files[name] = text
+    return files, shlex.split(block.splitlines()[-1])
+
+
+def test_the_readme_example_files_fit_together(tmp_path):
+    """Fails if an example file does not parse, portdeck's reader refuses its services file, or
+    its files and the stand-in API disagree."""
+    files, stand_in = _example()
+    assert sorted(files) == ["hello.json", "openapi.json", "services.toml"]
+    document = json.loads(files["openapi.json"])
+    assert isinstance(json.loads(files["hello.json"]), dict)
     path = tmp_path / "services.toml"
-    path.write_text(services_file)
+    path.write_text(files["services.toml"])
     (service,) = load_registry(path)
-    *_, port, bind, host = shlex.split(STAND_IN)
-    assert (bind, host) == ("--bind", "127.0.0.1")
+    *_, module, port, bind, host = stand_in
+    assert (module, bind) == ("http.server", "--bind")
     assert service.address == f"http://{host}:{port}"
     assert service.openapi_path == "/openapi.json"
-    assert service.read_only is True
     assert "openapi" in document
     assert {name: list(methods) for name, methods in document["paths"].items()} == {
         "/hello.json": ["get"]
     }
-    assert answer == {"message": "Hello from the demo service"}
-    assert f"The `{service.name}` row shows `{ADDRESS_ANSWERING}`" in demo
 
 
-def test_the_readme_shows_no_contributor_command():
-    """Fails if README.md shows a command or file that needs a copy of the repository."""
-    assert [text for text in CONTRIBUTOR_TEXTS if text in README] == []
+def test_the_settings_and_the_page_address_the_readme_names_are_real():
+    """Fails if README.md names a setting the code does not read, or shows another page address
+    than the default one."""
+    named = set(re.findall(r"PORTDECK_[A-Z_]+", README))
+    assert {"PORTDECK_REGISTRY", "PORTDECK_PORT"} <= named <= _settings_read()
+    shown = re.findall(r"dashboard at (\S+)", README)
+    assert shown == [f"http://{cli.LOOPBACK_HOST}:{DEFAULT_PORT}/"]
 
 
-def test_the_readme_links_to_the_installed_path():
-    """Fails if README.md stops linking to SETUP.md's installed path, or that heading is gone."""
-    links = re.findall(r"\]\(([^)#]+)#([^)]+)\)", _section(README, "Use your own services"))
-    assert links[0] == (SETUP_ADDRESS, INSTALLED.lower().replace(" ", "-"))
-    assert (ROOT / links[0][0].removeprefix(f"{DECLARED_HOME}/blob/{BRANCH}/")).is_file()
-    assert SETUP.count(f"\n## {INSTALLED}\n") == 1
+def test_setup_troubleshooting_quotes_the_port_held_message():
+    """Fails if SETUP.md's Troubleshooting drifts from the port-in-use message portdeck prints."""
+    held = cli.PAGE_PORT_HELD.format(port=DEFAULT_PORT, host=cli.LOOPBACK_HOST)
+    (entry,) = [
+        line
+        for line in _section(SETUP, "Troubleshooting").splitlines()
+        if line.startswith(f"- `{held}`: ")
+    ]
+    assert "Set `PORTDECK_PORT` to a free port" in entry

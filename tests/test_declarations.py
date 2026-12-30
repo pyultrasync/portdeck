@@ -18,6 +18,8 @@ VERSION_SOURCE = "src/portdeck/__init__.py"
 # The one statement of the expected address in the tests; every other one is derived from it.
 HOME_PAGE = "https://github.com/pyultrasync/portdeck"
 ISSUES = f"{HOME_PAGE}/issues"
+# With the issues page, the only address outside the repository's files the README links to.
+UV_DOCS = "https://docs.astral.sh/uv/"
 # The home page the package metadata declares; the README checks admit only what is under it.
 DECLARED_HOME = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["urls"]["Homepage"]
 # The one statement of the branch the README's addresses name.

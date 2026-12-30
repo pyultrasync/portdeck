@@ -16,5 +16,7 @@ Please do not open a public issue for a vulnerability.
 Say which version you ran (`portdeck --version`), the steps that show the problem and what someone
 could do with it. Leave out real tokens, passwords and the names of private services.
 
-What portdeck guards, and what it does not, is described in
-[Safety model and its limits](https://github.com/pyultrasync/portdeck/blob/main/README.md#safety-model-and-its-limits).
+What portdeck guards is described in
+[the design](https://github.com/pyultrasync/portdeck/blob/main/docs/DESIGN.md#safety-requirements-binding-on-v1),
+and what it does not in
+[Safety in the setup guide](https://github.com/pyultrasync/portdeck/blob/main/docs/SETUP.md#safety).

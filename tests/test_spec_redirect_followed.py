@@ -277,7 +277,7 @@ def test_the_probe_follows_no_same_origin_redirect(tmp_path):
     assert sorted(_urls(calls)) == sorted(f"{HOST}/base{path}" for path in PROBE_PATHS)
 
 
-@pytest.mark.parametrize("name", ["README.md", "docs/SETUP.md"])
+@pytest.mark.parametrize("name", ["docs/SETUP.md"])
 def test_the_documents_state_the_limit_the_code_uses(name):
     """Fails if a document's redirect rule or limit differs from the code's."""
     flat = " ".join((ROOT / name).read_text().split())
