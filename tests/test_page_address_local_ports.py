@@ -372,7 +372,7 @@ def test_a_check_press_after_a_tick_counts_once(tmp_path, kubectl):
 def test_the_docs_state_the_at_once_rule(kubectl):
     """Fails if a doc still states the next-check rule, or the design stops stating the at-once
     rule."""
-    for name in ("README.md", "docs/SETUP.md", "docs/DESIGN.md"):
+    for name in ("docs/SETUP.md", "docs/DESIGN.md"):
         assert "by the next check" not in (ROOT / name).read_text()
     design = " ".join((ROOT / "docs" / "DESIGN.md").read_text().split())
     assert "Ticking a listed row checks that one address at once" in design

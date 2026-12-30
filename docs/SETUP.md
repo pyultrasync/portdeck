@@ -69,6 +69,8 @@ This path starts with the `portdeck` command already installed and on `PATH`. It
 4. Open that address in a browser and add the first service from the `Discovery` tab, as in [Managing services from the dashboard](#managing-services-from-the-dashboard).
 5. While `up` keeps running, list the registered services from a second terminal with `portdeck services`.
 
+To keep the agent skill that sets portdeck up in a project of your own, copy [`.claude/skills/portdeck/SKILL.md`](../.claude/skills/portdeck/SKILL.md) from this repository to the same path in that project. For GitHub Copilot alone, `.github/skills/portdeck/SKILL.md` works as well.
+
 ## Contributor path
 
 This path works from a clone, where every portdeck command runs through `uv run`: put `uv run` before each `portdeck` command the other sections show.
@@ -390,9 +392,20 @@ environment = "dev"
 readOnly = true
 ```
 
+## Safety
+
+Limits to know before you use portdeck:
+
+- `readOnly` and the deny list are rules in portdeck, not in the cluster. Your own cluster access is unchanged, and any other tool can still use it.
+- Any program on this machine can call through portdeck while it runs: it can read the token from the page, and portdeck adds a service's `defaultHeader` to its calls too.
+- Any program on this machine can also reach a running forward's `localPort` directly, with no token and none of portdeck's checks, `readOnly` included.
+- The address check sends none of your headers and follows no redirect. It asks a typed address for its API document at these paths only: `/openapi.json`, `/docs/openapi.json`, `/api/openapi.json`, `/v3/api-docs`, `/v2/api-docs`, `/swagger.json`, `/swagger/v1/swagger.json`, `/api-docs`, `/api-json`, `/docs-json`, `/openapi/v1.json`, `/swagger/doc.json`.
+- The API viewer's `Open API Client` link opens an outside site, `client.scalar.com`, and passes on the page address, which can name your cluster context and namespace.
+
 ## Troubleshooting
 
 - An invalid setting: `portdeck settings` prints one line and exits 2.
+- `dashboard port 8790 on 127.0.0.1 is already in use`: something else holds the dashboard port, and the line ends with its name when portdeck can read it. Set `PORTDECK_PORT` to a free port, as in step 2 of the [Installed path](#installed-path), and start portdeck again.
 - A missing or invalid services file: see [The services file](#the-services-file).
 - A second `forward` or `up` on the same services file: see step 9 of the [Contributor path](#contributor-path).
 - `kubectl: not found on PATH`: `kubectl` is not on your `PATH`.

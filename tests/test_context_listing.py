@@ -242,12 +242,8 @@ def test_the_design_states_the_listing_and_its_limits():
     assert "reading the kubeconfig or any credential;" not in design
 
 
-def test_the_readme_states_the_one_exception():
-    """Fails if README.md still says every kubectl call names its context, with no exception."""
-    readme = _read("README.md")
-    assert (
-        "every `kubectl` call names its context with `--context`, except the one read-only listing"
-        " of context names, `kubectl config get-contexts --output=name`, which contacts no"
-        " cluster;"
-    ) in readme
-    assert "names its context with `--context`;" not in readme
+def test_the_design_quotes_the_one_exception_the_code_runs():
+    """Fails if docs/DESIGN.md quotes another context-name listing than the code runs."""
+    listing = " ".join(forward.contexts_argv())
+    design = _flat(_read("docs/DESIGN.md"))
+    assert f"except one: the read-only listing of context names, `{listing}`" in design

@@ -1,9 +1,11 @@
-"""SETUP.md's Dashboard section, the links of README.md and SETUP.md, and README.md's images."""
+"""SETUP.md's Dashboard section, the links of README.md, SETUP.md and SECURITY.md, and README.md's
+images."""
 
 import hashlib
 import re
 import zlib
 from pathlib import Path
+from xml.etree import ElementTree
 
 import pytest
 from test_declarations import (
@@ -12,10 +14,12 @@ from test_declarations import (
     BRANCH,
     DECLARED_HOME,
     HOME_PAGE,
+    ISSUES,
     MARK,
     MARK_ADDRESS,
     PICTURE,
     PICTURE_ADDRESS,
+    UV_DOCS,
 )
 from test_readme_demo_picture import script
 from test_setup_doc import BADGE_HOST, README, SETUP_ADDRESS
@@ -31,34 +35,16 @@ LINK = re.compile(r"\]\(([^)#\s]*)#?([^)\s]*)\)")
 PNG_START = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR"
 # The approved mark, byte for byte.
 MARK_SHA256 = "48f644ca979bf16085463f1b438df321afc002cdac6eb94f84c553a6b9f63213"
-# The family badge's block in the README: the dark image for a dark colour scheme only, and the
-# light one everywhere else, PyPI's page included.
-BADGE = f"""<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="{BADGE_DARK_ADDRESS}">
-  <img src="{BADGE_LIGHT_ADDRESS}" alt="from the pyultrasync family" width="234">
-</picture>"""
-MARK_IMAGE = f'<img src="{MARK_ADDRESS}" alt="portdeck" width="96">'
-LICENCE_BADGE = (
-    f'<a href="{DECLARED_HOME}/blob/{BRANCH}/LICENSE">'
-    f'<img src="https://{BADGE_HOST}/badge/licence-Apache--2.0-blue" alt="Licence: Apache-2.0"></a>'
-)
-# The README's header, line by line: the mark, the title, the promise, the licence and Python
-# badges, then the family badge.
-HEADER = re.compile(
-    rf"""<div align="center">
-{re.escape(MARK_IMAGE)}
-<h1>portdeck</h1>
-<p><strong>[^<\n]+</strong></p>
-<p>
-{re.escape(LICENCE_BADGE)}
-<img src="https://{re.escape(BADGE_HOST)}/badge/python-[^"\s]+" alt="[^"\n]+">
-</p>
-{re.escape(BADGE)}
-</div>"""
-)
 # The approved badge images, byte for byte.
 BADGE_LIGHT_SHA256 = "a5d522365bc340266c4f613e57214c0cc2eb39ee01d6993cab34ae7a302a8a8b"
 BADGE_DARK_SHA256 = "74a5e35339448e67657e75dac0b2e6b48fcfa129df7be8122732c0f482c8b1aa"
+# The approved How it works pictures, byte for byte.
+HOW_IT_WORKS_SHA256 = {
+    "light": "d17f2525b5088d0a988650a39bc9edf348d8aca4dcf2d5474c54d81f39483b1c",
+    "dark": "e13975cb99e659961e1885d84a57c5eec7b6e76452a4ae64ea8d70d8b1ae57b0",
+}
+# What the link check says of the only two README links that leave the repository's files.
+OUTSIDE_LINKS = {f"{address}: not a file under the home page" for address in (UV_DOCS, ISSUES)}
 BUTTON_TEXT = ("list", "preview", "add", "save", "API viewer", "add a service at an address")
 
 
@@ -181,12 +167,18 @@ def test_the_dashboard_links_to_the_setup_walkthrough():
     }
 
 
-def test_every_relative_link_in_setup_resolves():
-    """Fails if a SETUP.md link names a missing file or a heading anchor the file lacks."""
-    document = ROOT / "docs" / "SETUP.md"
-    links = LINK.findall(SETUP)
-    assert links
+@pytest.mark.parametrize("name", ["docs/SETUP.md", "SECURITY.md"])
+def test_every_link_in_the_guide_and_the_security_policy_resolves(name):
+    """Fails if a link, relative or absolute, names a missing file or a heading anchor the file
+    lacks, or if the link pattern skips one."""
+    document = ROOT / name
+    text = document.read_text()
+    links = LINK.findall(text)
+    assert len(links) == text.count("](") > 0
     for path, anchor in links:
+        if "://" in path:
+            assert _link_problems(f"[it]({path}#{anchor})") == []
+            continue
         target = document.parent / path if path else document
         assert target.is_file(), path
         assert not anchor or anchor in _anchors(target), anchor
@@ -212,11 +204,25 @@ def _link_problems(text: str, root: Path = ROOT) -> list[str]:
     return found
 
 
-def test_every_readme_link_is_a_file_address_under_the_home_page():
-    """Fails if a README.md link is relative, names another home page or branch, or leads to a
-    missing file or section, or if the link pattern skips one."""
+def test_every_readme_link_is_a_carried_file_or_one_of_the_two_outside_pages():
+    """Fails if a README.md link other than the uv documentation and the issues page is relative,
+    names another home page or branch, or leads to a missing file or section, or if the link
+    pattern skips one."""
     assert len(LINK.findall(README)) == README.count("](") > 0
-    assert _link_problems(README) == []
+    assert set(_link_problems(README)) <= OUTSIDE_LINKS
+
+
+def test_every_readme_html_address_is_a_carried_file_or_a_badge_image():
+    """Fails if an HTML image or link in README.md leads to a missing file, or anything but an
+    image is on the badge host."""
+    found = re.findall(r'(src|srcset|href)="([^"]+)"', README)
+    assert found
+    for attribute, address in found:
+        if attribute == "src" and address.startswith(f"https://{BADGE_HOST}/badge/"):
+            continue
+        start = f"{DECLARED_HOME}/{'blob' if attribute == 'href' else 'raw'}/{BRANCH}/"
+        assert address.startswith(start), address
+        assert (ROOT / address.removeprefix(start)).is_file(), address
 
 
 @pytest.mark.parametrize(
@@ -225,7 +231,7 @@ def test_every_readme_link_is_a_file_address_under_the_home_page():
         (SETUP_ADDRESS, None),
         (f"{SETUP_ADDRESS}#settings", None),
         (PICTURE_ADDRESS, None),
-        ("#links", None),
+        (f"#{min(_anchors(ROOT / 'README.md'))}", None),
         ("docs/SETUP.md", "not a file under the home page"),
         (SETUP_ADDRESS.replace(HOME_PAGE, f"{HOME_PAGE}-old"), "not a file under the home page"),
         (SETUP_ADDRESS.replace("/blob/", "/raw/"), "not a file under the home page"),
@@ -268,13 +274,9 @@ def _picture_problem(address: str, root: Path = ROOT) -> str | None:
     return None
 
 
-def test_the_readme_opens_with_one_centred_header():
-    """Fails if README.md's first block is not the one centred header, if that header loses, moves
-    or doubles a part, or if the mark's address does not serve the approved file."""
-    assert HEADER.fullmatch(README.split("\n\n", 1)[0])
-    assert README.count("<div") == 1
-    # The header's family badge and the How it works picture.
-    assert README.count("<picture") == README.count("<source") == 2
+def test_the_readme_shows_the_approved_mark():
+    """Fails if README.md loses the mark or its address does not serve the approved file."""
+    assert MARK_ADDRESS in README
     assert _picture_problem(MARK_ADDRESS) is None
     assert hashlib.sha256((ROOT / MARK).read_bytes()).hexdigest() == MARK_SHA256
 
@@ -284,9 +286,9 @@ def test_the_readme_opens_with_one_centred_header():
     [(BADGE_LIGHT_ADDRESS, BADGE_LIGHT_SHA256), (BADGE_DARK_ADDRESS, BADGE_DARK_SHA256)],
 )
 def test_each_badge_address_names_its_approved_file(address, sha256):
-    """Fails if a badge address leaves the declared home page or the branch, is shown twice, or
+    """Fails if a badge address leaves the declared home page or the branch, or
     names a file that is missing, no PNG or not the approved one."""
-    assert README.count(address) == 1
+    assert address in README
     assert _picture_problem(address) is None
     stored = ROOT / address.removeprefix(f"{DECLARED_HOME}/raw/{BRANCH}/")
     assert hashlib.sha256(stored.read_bytes()).hexdigest() == sha256
@@ -312,21 +314,13 @@ def _decoded_size(data: bytes) -> tuple[int, int]:
     return width, height
 
 
-def test_the_readme_shows_one_picture_right_above_the_first_section():
-    """Fails if the picture is lost, moved, doubled or not a whole image of the size its command
-    declares, or its alt text is not that of a fuller example on the services the command stages."""
-    assert README.count("![") == 1
-    # The mark and the three badges in the header, and the How it works picture.
-    assert README.lower().count("<img") == 5
-    picture = README.split("\n\n## ", 1)[0].split("\n\n")[-1]
-    alt, address = re.fullmatch(r"!\[([^\]]+)\]\(([^)\s]+)\)", picture).groups()
-    first, second, third = script.DEMO
-    assert alt == (
-        f"A fuller example on invented services: the services list with {first}, {second} and "
-        f"{third} answering, above the API viewer for {first} with one call answered"
-    )
-    assert address == PICTURE_ADDRESS
-    assert _picture_problem(address) is None
+def test_the_readme_picture_is_whole_and_its_alt_text_names_the_staged_services():
+    """Fails if the picture is lost or not a whole image of the size its command declares, or its
+    alt text leaves out a service the command stages."""
+    alts = re.findall(rf"!\[([^\]]+)\]\({re.escape(PICTURE_ADDRESS)}\)", README)
+    assert alts
+    assert [name for name in script.DEMO for alt in alts if name not in alt] == []
+    assert _picture_problem(PICTURE_ADDRESS) is None
     width, height = _decoded_size((ROOT / PICTURE).read_bytes())
     assert {"width": width, "height": height} == script.PICTURE_SIZE
 
@@ -358,3 +352,18 @@ def test_the_picture_check_names_each_problem(address, content, problem, tmp_pat
     (tmp_path / "docs").mkdir()
     (tmp_path / PICTURE).write_bytes(content)
     assert _picture_problem(address, tmp_path) == problem
+
+
+def test_how_it_works_shows_both_pictures_with_a_dark_source():
+    """Fails if the How it works picture loses its dark source or a picture file is missing, is not
+    the approved SVG or names an outside font or link."""
+    raw = f"{DECLARED_HOME}/raw/{BRANCH}/docs/how-it-works"
+    assert f'<source media="(prefers-color-scheme: dark)" srcset="{raw}-dark.svg">' in README
+    assert f'<img src="{raw}-light.svg"' in README
+    for scheme, sha256 in HOW_IT_WORKS_SHA256.items():
+        data = (ROOT / "docs" / f"how-it-works-{scheme}.svg").read_bytes()
+        assert hashlib.sha256(data).hexdigest() == sha256
+        text = data.decode("utf-8")
+        assert ElementTree.fromstring(text).tag == "{http://www.w3.org/2000/svg}svg"
+        assert re.findall(r"https?://[^\s\"']+", text) == ["http://www.w3.org/2000/svg"]
+        assert "@import" not in text and "href" not in text

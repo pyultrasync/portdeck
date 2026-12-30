@@ -1,8 +1,11 @@
 """The CI workflow's test-running jobs carry a time limit of a few minutes; held here."""
 
+import re
 from pathlib import Path
 
+import pytest
 import yaml
+from test_setup_doc import README
 
 ROOT = Path(__file__).resolve().parents[1]
 CI = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
@@ -130,3 +133,34 @@ def test_the_suite_runs_on_each_named_python_and_the_3_12_check_keeps_its_name()
     }
     [setup] = [s for s in job["steps"] if s.get("uses", "").startswith("astral-sh/setup-uv@")]
     assert setup["with"] == {"python-version": "${{ matrix.python }}"}
+
+
+# The README's name for each runner label; a label missing here fails the check.
+SYSTEMS = {"ubuntu-latest": "Ubuntu"}
+
+
+def _tested(text: str) -> tuple[str, str]:
+    """The system and Python versions the workflow runs the suite on, as README.md names them."""
+    [name] = _test_jobs(text)
+    job = yaml.safe_load(text)["jobs"][name]
+    versions = " and ".join(entry["python"] for entry in job["strategy"]["matrix"]["include"])
+    assert versions
+    return SYSTEMS[job["runs-on"]], versions
+
+
+def test_the_readme_states_the_system_and_python_versions_ci_tests():
+    """Fails if README.md claims as tested another system or other versions than ci.yml runs."""
+    flat = " ".join(README.split())
+    stated = re.findall(r"tests run on (\w+) with Python (3\.\d+(?:(?:, | and )3\.\d+)*)", flat)
+    assert stated == [_tested(CI)]
+
+
+def test_the_tested_versions_follow_the_workflow():
+    """Fails if a changed Python version or runner in ci.yml would go unnoticed."""
+    changed = CI.replace('python: "3.14"', 'python: "3.13"')
+    assert changed != CI
+    assert _tested(changed) != _tested(CI)
+    moved = CI.replace("runs-on: ubuntu-latest", "runs-on: macos-latest")
+    assert moved != CI
+    with pytest.raises(KeyError):
+        _tested(moved)

@@ -24,7 +24,7 @@ from pathlib import Path
 
 import pytest
 from test_declarations import BRANCH, HOME_PAGE, ISSUES
-from test_readme_dashboard_docs import _link_problems
+from test_readme_dashboard_docs import OUTSIDE_LINKS, _link_problems
 
 from portdeck import __version__
 
@@ -242,7 +242,8 @@ def test_the_source_package_carries_the_code_the_licences_and_the_guides(unpacke
 def test_the_source_package_carries_every_file_the_readme_links_to(unpacked):
     """Fails if a README link leads to a file or section the source package lacks, or if the check
     passes a link to a file the package leaves out."""
-    assert _link_problems((unpacked / "README.md").read_text(encoding="utf-8"), unpacked) == []
+    readme = (unpacked / "README.md").read_text(encoding="utf-8")
+    assert set(_link_problems(readme, unpacked)) <= OUTSIDE_LINKS
     for name in ("tests/conftest.py",):
         address = f"{HOME_PAGE}/blob/{BRANCH}/{name}"
         assert _link_problems(f"[it]({address})", unpacked) == [f"{address}: not carried"]

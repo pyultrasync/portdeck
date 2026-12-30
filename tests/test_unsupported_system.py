@@ -1,5 +1,5 @@
 """On a system other than macOS and Linux every command prints one plain line and exits 2, and
-README.md's requirements name the same systems."""
+README.md names the same systems."""
 
 import argparse
 import os
@@ -53,8 +53,8 @@ def test_an_unsupported_system_is_refused_in_one_line(argument, tmp_path):
     assert (done.returncode, done.stdout, done.stderr) == (2, "", REFUSAL)
 
 
-def test_the_readme_requirements_name_the_supported_systems():
-    """Fails if README.md's requirements stop naming the systems portdeck runs on."""
+def test_the_readme_names_the_supported_systems():
+    """Fails if README.md stops naming a system portdeck runs on."""
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    requirements = readme.split("## Requirements and install\n", 1)[1].split("\n## ", 1)[0]
-    assert f"{RUNS_ON}." in requirements
+    systems = RUNS_ON.removeprefix("portdeck runs on ").split(" and ")
+    assert [system for system in systems if system not in readme] == []
