@@ -15,10 +15,25 @@
 portdeck is a dashboard you run on your own machine. You list your backend APIs in one small file.
 portdeck reads each one's OpenAPI document and gives you a form for calling it.
 
-For example, you work on an orders API in a development cluster and an inventory API on your laptop.
+Say you work on an orders API in a development cluster and an inventory API on your laptop.
 portdeck shows both on one page, and opens the `kubectl port-forward` when you press `start`.
 
 ![The services list with demo-orders, demo-inventory and demo-shipping, above the API viewer](https://github.com/pyultrasync/portdeck/raw/main/docs/readme-demo.png)
+
+## Features
+
+- **A form for each endpoint**, built from the API's OpenAPI document.
+- **Free-form requests**, for an API without one.
+- **Discovery.** List a namespace's services in a cluster context you allow, or check addresses you type, and
+  add the ones you choose.
+- **Read-only services.** An entry added from the page is read-only unless you choose otherwise.
+  portdeck then refuses every method except GET, HEAD and OPTIONS.
+- **Reconnecting.** A dropped forward is started again, at most 5 attempts in a row.
+- **Recent calls.** See the last calls to each service and send one again.
+- **A deny-list.** Contexts that match `PORTDECK_CONTEXT_DENY`, such as `prod-*`, are refused before
+  any `kubectl` call.
+
+It suits one developer who works on several backend APIs.
 
 ## Example
 
@@ -114,22 +129,7 @@ leave it out and ask. If nothing fits, say so and change nothing.
 portdeck sends each call on through a `kubectl port-forward`, or to the service's own http or https
 address.
 
-## Features
-
-- **A form for each endpoint**, built from the API's OpenAPI document.
-- **Free-form requests**, for an API without one.
-- **Discovery.** List a namespace's services in a cluster context you allow, or check addresses you type, and
-  add the ones you choose.
-- **Read-only services.** An entry added from the page is read-only unless you choose otherwise.
-  portdeck then refuses every method except GET, HEAD and OPTIONS.
-- **Reconnecting.** A dropped forward is started again, at most 5 attempts in a row.
-- **Recent calls.** See the last calls to each service and send one again.
-- **A deny-list.** Contexts that match `PORTDECK_CONTEXT_DENY`, such as `prod-*`, are refused before
-  any `kubectl` call.
-
-It suits one developer who works on several backend APIs.
-
-## Limits and safety
+## Safety
 
 - portdeck acts with your own cluster access. A read-write service changes real data when you send it
   a POST, PUT, PATCH or DELETE.
@@ -140,10 +140,16 @@ It suits one developer who works on several backend APIs.
 - The page is served on `127.0.0.1`, and
   [each call is checked](https://github.com/pyultrasync/portdeck/blob/main/docs/DESIGN.md#the-local-proxy-is-a-security-surface)
   so that other websites cannot use it.
-- portdeck sends no telemetry. The viewer's `Open API Client` link opens client.scalar.com and passes
-  on the page address, which can name your cluster context and namespace.
-- It does not run on Windows. The tests run on Ubuntu with Python 3.12 and 3.14.
-- Before version 1.0, a minor version may change behaviour.
+- portdeck sends no telemetry. The viewer's `Open API Client` link sends client.scalar.com the page
+  address, which can name your cluster context and namespace.
+
+## Where it can improve
+
+- **Windows.** It does not run on Windows. A tested port would help.
+- **macOS tests.** The tests run on Ubuntu with Python 3.12 and 3.14.
+- **Open ports.** Needed: a way to keep other programs off a forward's port.
+
+Before version 1.0, a minor version may change behaviour.
 
 ## Help
 
